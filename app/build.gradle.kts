@@ -1,3 +1,5 @@
+import java.util.Base64
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -29,7 +31,14 @@ android {
       keyPassword = System.getenv("KEY_PASSWORD")
     }
     create("debugConfig") {
-      storeFile = file("${rootDir}/debug.keystore")
+      // `debug.keystore` is git-ignored, but the repository ships the same key as
+      // a base64 blob so debug builds are reproducible on any machine or CI agent.
+      val keystoreFile = File(rootDir, "debug.keystore")
+      val keystoreBlob = File(rootDir, "debug.keystore.base64")
+      if (!keystoreFile.exists() && keystoreBlob.exists()) {
+        keystoreFile.writeBytes(Base64.getMimeDecoder().decode(keystoreBlob.readText()))
+      }
+      storeFile = keystoreFile
       storePassword = "android"
       keyAlias = "androiddebugkey"
       keyPassword = "android"
