@@ -22,4 +22,9 @@ dependencyResolutionManagement {
   }
 }
 
-rootProject.name = "My Application"
+rootProject.name = "SSC Prep Mastery"
+
+// The Android application lives in the :app module. It is the only buildable
+// module in this repository; the historical "Learning App" sources are kept
+// for reference under legacy/learning-app and are deliberately not built.
+include(":app")

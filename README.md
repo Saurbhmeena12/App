@@ -1,215 +1,110 @@
-# Learning App - Android Application
+# SSC Prep Mastery
 
-A comprehensive Android learning platform built with Kotlin, Jetpack Compose, and MVVM architecture.
+An Android exam-preparation app for SSC aspirants: adaptive mock tests, previous-year
+papers (PYQs), performance analytics, daily current-affairs material and an AI weakness
+analyzer / research coach powered by the Gemini API.
 
-## Features
+- **Language / UI:** Kotlin, Jetpack Compose (Material 3, edge-to-edge)
+- **Persistence:** Room (offline-first, destructive migration)
+- **Network:** Retrofit + OkHttp + Moshi, direct Gemini `generateContent` REST calls
+- **Build:** Gradle Kotlin DSL, version catalog (`gradle/libs.versions.toml`), AGP 9.x
+- **Package:** `com.example` (application id `com.aistudio.sscprepmastery.klyqps`)
 
-✅ **Course Management**
-- Browse available courses by category and level
-- Detailed course information with instructor details
-- Track course progress
+## Screens
 
-✅ **Lesson Content**
-- Structured lesson content with text and video support
-- Lesson duration tracking
-- Mark lessons as completed
+| Screen | Source |
+| --- | --- |
+| Home dashboard with exam countdown, streaks and suggested actions | `HomeScreen` |
+| Practice lobby (subject-wise mocks + PYQ downloads) | `PracticeLobbyScreen` |
+| Active quiz runner with per-question timer | `ActiveQuizScreen` |
+| Score report with subject breakdown | `QuizReportPanel` |
+| Study materials / curated guides | `StudyMaterialsScreen`, `CuratedGuidesSegment` |
+| AI coach (weakness analysis from attempts) | `AiCoachScreen` |
+| AI research chatbot | `AiResearchChatbotScreen` |
+| Analytics dashboard, pacing chart, self-study notes | `AnalyticsDashboardSegment`, `SelfStudyNotesSegment` |
+| Study timer (Pomodoro-style sessions) | `ActiveStudyTimerScreen` |
+| Settings: 5 theme presets, dark mode, reminders | `SettingsScreen` |
 
-✅ **Quizzes & Assessments**
-- Multiple-choice quizzes for each lesson
-- Score calculation and passing requirements
-- Detailed quiz explanations
+All UI lives in `app/src/main/java/com/example/ui/SscPrepScreens.kt` and is driven by a
+single `SscViewModel` over `SscRepository` (`app/src/main/java/com/example/data`).
 
-✅ **Progress Tracking**
-- Real-time progress visualization
-- Course completion percentage
-- Quiz performance metrics
-- Certificate tracking
-
-✅ **User Authentication & Profiles**
-- User progress persistence
-- Course history
-- Achievement tracking
-
-## Architecture
-
-### MVVM (Model-View-ViewModel) Pattern
-- **Model**: Data entities and repositories
-- **View**: Jetpack Compose UI components
-- **ViewModel**: Business logic and state management
-
-### Key Technologies
-- **UI Framework**: Jetpack Compose
-- **Database**: Room Database
-- **Navigation**: Jetpack Navigation
-- **Dependency Injection**: Dagger Hilt
-- **Async**: Kotlin Coroutines & Flow
-- **Image Loading**: Coil
-
-## Project Structure
+## Project layout
 
 ```
-app/
-├── data/
-│   ├── local/
-│   │   ├── dao/          # Database access objects
-│   │   ├── database/     # Room database setup
-│   │   └── entity/       # Data entities
-│   └── repository/       # Data repositories
-├── di/                   # Dependency injection modules
-└── ui/
-    ├── screens/          # UI screens
-    │   ├── home/
-    │   ├── course/
-    │   ├── lesson/
-    │   ├── quiz/
-    │   └── progress/
-    ├── navigation/       # Navigation setup
-    └── theme/            # Theme configuration
+app/                                  # the Android application module (the only built module)
+  build.gradle.kts                    # android config, signing, dependencies
+  src/main/java/com/example/
+    MainActivity.kt
+    data/                             # Room entities/DAO/database, repository, Gemini client
+    ui/                               # Compose screens, view model, theme
+  src/test/                           # Robolectric + Roborazzi unit/screenshot tests
+build.gradle.kts                      # root: plugin declarations only (`apply false`)
+settings.gradle.kts                   # repository + `include(":app")`
+gradle/libs.versions.toml             # single source of truth for plugin/library versions
+debug.keystore.base64                 # debug signing key (decoded on demand, see below)
+legacy/learning-app/                  # archived, NOT built — see "Legacy code"
 ```
 
-## Database Schema
+## Build & run
 
-### Tables:
-1. **courses** - Course information
-2. **lessons** - Lesson content and metadata
-3. **quizzes** - Quiz information
-4. **quiz_questions** - Quiz questions and answers
-5. **user_progress** - User progress tracking
+Requirements: JDK 17+, Android SDK 36 (with the API 36 build-tools), Gradle 9.x.
 
-## Getting Started
-
-### Prerequisites
-- Android Studio Giraffe or later
-- Kotlin 1.8 or later
-- Minimum SDK: API 24
-- Target SDK: API 34
-
-### Installation
-
-1. Clone the repository
 ```bash
-git clone https://github.com/Saurbhmeena12/App.git
+# Build / install the debug app
+gradle :app:assembleDebug
+gradle :app:installDebug
+
+# Unit + screenshot tests (Robolectric/Roborazzi)
+gradle :app:testDebugUnitTest
 ```
 
-2. Open in Android Studio
+> No Gradle wrapper is checked into this repository, so `./gradlew` is not available.
+> Generate it once with a local Gradle 9.x installation: `gradle wrapper --gradle-version 9.1`.
+
+### Signing
+
+* **Debug:** `debug.keystore` is git-ignored, but `debug.keystore.base64` is committed.
+  The build decodes the blob to `debug.keystore` automatically when the file is missing,
+  so debug builds are reproducible on any machine or CI agent
+  (alias `androiddebugkey`, password `android`).
+* **Release:** provide `KEYSTORE_PATH`, `STORE_PASSWORD` and `KEY_PASSWORD` in the
+  environment (defaults to `my-upload-key.jks` in the repo root, key alias `upload`).
+
+### Gemini API key
+
+`BuildConfig.GEMINI_API_KEY` is generated by the Secrets Gradle Plugin from `.env`
+(falling back to `.env.example`):
+
 ```bash
-cd App
+cp .env.example .env
+# then set GEMINI_API_KEY=...
 ```
 
-3. Build and run
-```bash
-gradle build
-```
+`.env` is git-ignored. When the key is missing or still the placeholder, the AI coach and
+the chatbot fall back to bundled offline recommendations, so the app stays usable.
 
-## Usage
+## Build configuration notes
 
-### Screens
+The build was previously inconsistent in ways that made the repository unbuildable:
 
-#### 1. Home Screen
-- Displays all available courses
-- Filter by category and level
-- Course cards with preview information
+* `settings.gradle.kts` never included the `:app` module, so Gradle configured an empty
+  root project.
+* The root `build.gradle.kts` applied `com.android.application` 8.7.3, Kotlin 2.0.21,
+  kapt and parcelize *to the root project* — conflicting with the AGP 9.x / Kotlin 2.2
+  version catalog used by `:app`. It is now a plugin-declaration-only script.
+* The stale root source set (`src/main/kotlin`, `src/main/AndroidManifest.xml`) had no
+  resources at all and has been moved out of the build to `legacy/learning-app/`.
 
-#### 2. Course Detail Screen
-- Full course description
-- Instructor information
-- List of lessons
-- Progress indicator
+## Legacy code
 
-#### 3. Lesson Screen
-- Lesson content display
-- Video player support
-- Mark as complete
-- Access to associated quiz
+`legacy/learning-app/` is an older, unrelated "Learning App" prototype (course/lesson/
+quiz MVVM sample) that was checked into the root source set. It is excluded from the
+Gradle build and kept only for reference; see `legacy/learning-app/README.md`.
 
-#### 4. Quiz Screen
-- Multiple-choice questions
-- Answer selection
-- Progress indicator
-- Score calculation
-- Results display
+## Known gaps / follow-ups
 
-#### 5. Progress Screen
-- Overall progress summary
-- Individual course progress
-- Quiz scores
-- Certificate tracking
-
-## API Reference
-
-### CourseRepository
-```kotlin
-- getAllCourses(): Flow<List<CourseEntity>>
-- getCourseById(courseId: String): Flow<CourseEntity?>
-- getCoursesByCategory(category: String): Flow<List<CourseEntity>>
-- getCoursesByLevel(level: String): Flow<List<CourseEntity>>
-```
-
-### LessonRepository
-```kotlin
-- getLessonsByCourse(courseId: String): Flow<List<LessonEntity>>
-- getLessonById(lessonId: String): Flow<LessonEntity?>
-- markLessonAsCompleted(lessonId: String)
-```
-
-### QuizRepository
-```kotlin
-- getQuizByLesson(lessonId: String): Flow<QuizEntity?>
-- getQuizQuestions(quizId: String): Flow<List<QuizQuestionEntity>>
-```
-
-### ProgressRepository
-```kotlin
-- getUserProgress(userId: String): Flow<List<UserProgressEntity>>
-- getCourseProgress(userId: String, courseId: String): Flow<UserProgressEntity?>
-- getOverallProgress(userId: String): Flow<Double?>
-```
-
-## Sample Data
-
-The app comes with sample courses:
-1. **Kotlin Basics** (Beginner) - 10 lessons
-2. **Android UI Design** (Intermediate) - 15 lessons
-3. **Advanced Coroutines** (Advanced) - 12 lessons
-
-## Future Enhancements
-
-- [ ] User authentication system
-- [ ] Backend API integration
-- [ ] Video streaming
-- [ ] Offline support
-- [ ] Push notifications
-- [ ] Social features (comments, discussions)
-- [ ] Certificate generation and sharing
-- [ ] Multiple language support
-- [ ] Adaptive learning paths
-- [ ] Performance analytics
-
-## Contributing
-
-Contributions are welcome! Please follow these guidelines:
-
-1. Fork the repository
-2. Create a feature branch (`git checkout -b feature/amazing-feature`)
-3. Commit your changes (`git commit -m 'Add some amazing feature'`)
-4. Push to the branch (`git push origin feature/amazing-feature`)
-5. Open a Pull Request
-
-## License
-
-This project is licensed under the MIT License - see the LICENSE file for details.
-
-## Author
-
-**Saurabh Nareda** - Learning App Developer
-
-## Support
-
-For support, email support@learningapp.com or open an issue on GitHub.
-
-## Acknowledgments
-
-- Jetpack Compose documentation and samples
-- Room Database best practices
-- MVVM architecture patterns
-- Kotlin coroutines and Flow
+* No Gradle wrapper in the repository (see note above).
+* `.github/workflows/blank.yml` is still the GitHub starter workflow; it should be
+  replaced with a job that runs `gradle :app:assembleDebug` + `:app:testDebugUnitTest`.
+* `.build-outputs/app-debug.apk` is a placeholder file, not a real APK.
+* No `LICENSE` file is present even though the app is described as MIT licensed.
