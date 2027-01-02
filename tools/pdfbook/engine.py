@@ -403,6 +403,25 @@ class RLBackend:
             c.setLineWidth(lw)
         c.circle(cx, cy, r, stroke=1 if stroke else 0, fill=1 if fill else 0)
 
+    def wedge(self, cx, cy, r, a0, a1, fill=None):
+        """Pie slice. Angles in degrees, clockwise from 12 o'clock, page space."""
+        c = self.c
+        if fill:
+            c.setFillColor(self.HexColor(fill))
+        c.wedge(cx - r, cy - r, cx + r, cy + r, 90 - a1, a1 - a0,
+                stroke=0, fill=1 if fill else 0)
+
+    def poly(self, pts, fill=None):
+        c = self.c
+        if fill:
+            c.setFillColor(self.HexColor(fill))
+        p = c.beginPath()
+        p.moveTo(*pts[0])
+        for q in pts[1:]:
+            p.lineTo(*q)
+        p.close()
+        c.drawPath(p, stroke=0, fill=1 if fill else 0)
+
     # --- vector glyph path drawing
     def begin_path(self):
         self._path = self.c.beginPath()
@@ -460,6 +479,16 @@ class PilBackend:
 
     def _sy(self, y):
         return self.H - y
+
+    def wedge(self, cx, cy, r, a0, a1, fill=None):
+        cy_img = self._sy(cy)
+        self.d.pieslice([(cx - r) * self.s, (cy_img - r) * self.s,
+                         (cx + r) * self.s, (cy_img + r) * self.s],
+                        a0 - 90, a1 - 90, fill=self._rgb(fill) if fill else None)
+
+    def poly(self, pts, fill=None):
+        self.d.polygon([(x * self.s, self._sy(y) * self.s) for x, y in pts],
+                       fill=self._rgb(fill) if fill else None)
 
     def rect(self, x, y, w, h, fill=None, stroke=None, lw=0.6, radius=0, dash=None):
         x0, y0 = x * self.s, (self._sy(y) - h) * self.s
