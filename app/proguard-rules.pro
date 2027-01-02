@@ -27,3 +27,10 @@
 -keepclassmembers class com.example.ca.** { *; }
 -dontwarn kotlin.reflect.**
 -dontwarn com.squareup.moshi.**
+
+# --- OkHttp optional TLS providers are absent from the APK ---
+-dontwarn org.bouncycastle.**
+-dontwarn org.conscrypt.**
+-dontwarn org.openjsse.**
+-dontwarn okhttp3.internal.platform.**
+-dontwarn ok3.**
