@@ -1,0 +1,44 @@
+# समसामयिकी 2026 — Hindi current-affairs book builder
+
+Pure-Python PDF pipeline (ReportLab + HarfBuzz shaping + Noto Devanagari) that turns the
+Hindi DSL files in `content/` into a single full-colour A4 exam book.
+
+## Layout
+
+| Path | What it is |
+|------|------------|
+| `tools/fonts/` | Noto Sans Devanagari (5 weights), Noto Sans (Latin/digits), DejaVu Sans (symbols) |
+| `engine.py` | Font loading, HarfBuzz shaping, text measurement/wrapping, vector-glyph PDF + PIL backends |
+| `layout.py` | Block-level layout: pages, headers/footers, headings, bullets, colour-coded boxes, tables, MCQ cards, TOC leaders |
+| `build.py` | DSL parser + `Book` renderer: cover, about page, TOC (3 passes for page numbers), chapter openers, body blocks |
+| `validate.py` | Structural lint (table row widths, MCQ option counts, answer ∈ options) |
+| `content/*.txt` | 26 Hindi chapters (filename order) — budget, 12 months, 11 subject chapters, Rajasthan, revision capsule, MCQ bank |
+| `research/notes_2026.md` | Verified 2026 dataset (sources, dates, figures) the chapters are written from |
+
+## Build
+
+```bash
+python3 -m venv .venv
+.venv/bin/pip install reportlab uharfbuzz fonttools brotli pillow pypdfium2 pypdf
+
+.venv/bin/python tools/pdfbook/validate.py          # structural lint -> "problems 0"
+.venv/bin/python tools/pdfbook/build.py             # -> build/current_affairs_2026.pdf
+.venv/bin/python tools/pdfbook/build.py --png       # also writes PIL page previews to build/png/
+```
+
+## DSL tags
+
+`@H1|num|title|sub|strap` chapter opener · `@H2|text` section heading · `@H3|` ·
+`@P|paragraph` · `@B|bullet` · `@N|numbered` · `@BOX:red|title` … `@ENDBOX` ·
+`@TABLE|hdr;hdr;hdr|w1,w2,w3` rows… `@ENDTABLE` · `@MCQ|q|o1;o2;o3;o4|answer|solution` ·
+`@TL|`, `@KV|`, `@TWO|`, `@PAGE`.
+
+**`;` is the cell/option delimiter** — never type it inside a table cell or an MCQ option
+(use commas or `•`). Inline marks: `<b>bold</b>`, `<s>…</s>` (symbol fallback), `<m>` (mono).
+
+## Notes
+
+- Devanagari is shaped with HarfBuzz and drawn as vector outlines, so the PDF renders
+  identically on any device; text is not copy-selectable and the file is ~67 MB.
+- Chapter and section TOC entries are clickable internal links (PDF destinations).
+- Colours: navy `#12305B`, gold `#C9A227`; box kinds red/blue/green/orange/purple.
