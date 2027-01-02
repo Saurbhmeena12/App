@@ -16,3 +16,10 @@
 local.properties
 .env
 debug.keystore
+
+# --- current-affairs book build artefacts (generated)
+.venv/
+__pycache__/
+*.pyc
+/current_affairs_2026_hindi.pdf
+/pdfbook_out/
