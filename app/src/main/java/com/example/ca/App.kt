@@ -122,6 +122,8 @@ private val diagColors = listOf(
 
 // ------------------------------------------------------------------ routes
 
+data class ChatMsg(val role: String, val text: String)
+
 sealed class Route {
     object Home : Route()
     object Chapters : Route()
@@ -379,6 +381,7 @@ private fun ChaptersScreen(onOpen: (String) -> Unit, onQuiz: (String) -> Unit) {
 
 // ------------------------------------------------------------------ reader
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun ReaderScreen(num: String, onBack: () -> Unit, onQuiz: () -> Unit) {
     val chapter = BookStore.book.chapters.firstOrNull { it.num == num } ?: return
@@ -387,7 +390,6 @@ private fun ReaderScreen(num: String, onBack: () -> Unit, onQuiz: () -> Unit) {
     Scaffold(
         containerColor = Paper,
         topBar = {
-            @OptIn(ExperimentalMaterial3Api::class)
             TopAppBar(
                 title = { Text("${chapter.num}. ${chapter.title}", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, "पीछे") } },
@@ -526,7 +528,7 @@ private fun DiagramView(b: BookBlock) {
                             .background(diagColors[i % diagColors.size], RoundedCornerShape(3.dp)))
                     }
                     Spacer(Modifier.width(6.dp))
-                    Text(("%g" % value), fontSize = 10.sp, color = Navy, fontWeight = FontWeight.Bold)
+                    Text(if (value % 1.0 == 0.0) value.toLong().toString() else ("%.2f" % value), fontSize = 10.sp, color = Navy, fontWeight = FontWeight.Bold)
                 }
             }
         } else {
@@ -539,6 +541,7 @@ private fun DiagramView(b: BookBlock) {
 
 // ------------------------------------------------------------------ quiz
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun QuizScreen(num: String, onBack: () -> Unit) {
     val chapter = BookStore.book.chapters.firstOrNull { it.num == num } ?: return
@@ -553,7 +556,6 @@ private fun QuizScreen(num: String, onBack: () -> Unit) {
     Scaffold(
         containerColor = Paper,
         topBar = {
-            @OptIn(ExperimentalMaterial3Api::class)
             TopAppBar(
                 title = { Text("MCQ अभ्यास — ${chapter.title}", fontSize = 12.5.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, null) } },
@@ -674,8 +676,7 @@ private fun SearchScreen(onOpen: (String) -> Unit) {
 private fun AiScreen() {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    data class Msg(val role: String, val text: String)
-    val msgs = remember { mutableStateOf(listOf(Msg("ai", "नमस्ते! मैं आपका समसामयिकी सहायक हूँ।\n\nपूछें जैसे:\n• बजट 2026-27 के मुख्य आंकड़े क्या हैं?\n• 2026 में RBI ने दरें कब बदलीं?\n• राजस्थान बजट 2026-27 के मुख्य आंकड़े?"))) }
+    val msgs = remember { mutableStateOf(listOf(ChatMsg("ai", "नमस्ते! मैं आपका समसामयिकी सहायक हूँ।\n\nपूछें जैसे:\n• बजट 2026-27 के मुख्य आंकड़े क्या हैं?\n• 2026 में RBI ने दरें कब बदलीं?\n• राजस्थान बजट 2026-27 के मुख्य आंकड़े?"))) }
     var input by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     val hasKey = Workspace.apiKey.isNotBlank()
@@ -710,11 +711,11 @@ private fun AiScreen() {
                 val q = input.trim()
                 if (q.isEmpty() || busy) return@IconButton
                 input = ""
-                msgs.value = msgs.value + Msg("me", q)
+                msgs.value = msgs.value + ChatMsg("me", q)
                 busy = true
                 scope.launch {
                     val ans = Ai.ask(q)
-                    msgs.value = msgs.value + Msg("ai", ans.text)
+                    msgs.value = msgs.value + ChatMsg("ai", ans.text)
                     busy = false
                     Workspace.markStudy()
                 }
@@ -753,7 +754,6 @@ private fun WorkspaceScreen() {
             0 -> LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 item {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        androidx.compose.material3.DropdownMenu(expanded = false, onDismissRequest = {}) {}
                         OutlinedTextField(noteDraft, { noteDraft = it }, label = { Text("नया नोट", fontSize = 11.sp) }, modifier = Modifier.weight(1f))
                         IconButton(onClick = {
                             if (noteDraft.isNotBlank()) {
@@ -950,7 +950,7 @@ private fun SettingsScreen(onBack: () -> Unit) {
 private fun NewsScreen(onBack: () -> Unit) {
     val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
-    var items by remember { mutableStateOf<List<NewsItem>>(emptyList()) }
+    var news by remember { mutableStateOf<List<NewsItem>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var err by remember { mutableStateOf("") }
     var query by remember { mutableStateOf(Workspace.newsQuery) }
@@ -978,7 +978,7 @@ private fun NewsScreen(onBack: () -> Unit) {
                 OutlinedTextField(query, { query = it }, singleLine = true, modifier = Modifier.weight(1f))
                 IconButton(onClick = { Workspace.newsQuery = query; load() }) { Icon(Icons.Filled.Refresh, "ताज़ा करें", tint = Gold) }
             }
-            Text("Google News RSS • ${items.size} समाचार", fontSize = 10.5.sp, color = Color(0xFFC9D6EA))
+            Text("Google News RSS • ${news.size} समाचार", fontSize = 10.5.sp, color = Color(0xFFC9D6EA))
         }
         if (loading) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Navy) }
@@ -990,8 +990,8 @@ private fun NewsScreen(onBack: () -> Unit) {
             }
         } else {
             LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                items(items.size) { i ->
-                    val n = items[i]
+                items(news.size) { i ->
+                    val n = news[i]
                     Card(Modifier.fillMaxWidth().clickable {
                         runCatching { ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(n.link))) }
                     }, colors = CardDefaults.cardColors(containerColor = Color.White)) {
