@@ -91,7 +91,9 @@ def main():
             if out["type"] == "mcq":
                 mcq_total += 1
     payload = {
-        "version": time.strftime("%Y.%-m.%-d"),
+        # Edition tag is anchored to the *book year* (2026), not the build year,
+        # so a 2027 rebuild does not label a 2026 book as "2027.x".
+        "version": "2026.%d.%d" % (time.gmtime().tm_mon, time.gmtime().tm_mday),
         "generatedAt": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
         "title": "समसामयिकी 2026",
         "subtitle": "वार्षिक समसामयिकी — SSC • रेलवे NTPC • RPSC • UPSC • बैंकिंग • पुलिस • रक्षा",
