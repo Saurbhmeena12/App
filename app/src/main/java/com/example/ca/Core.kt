@@ -285,11 +285,11 @@ object Net {
 
     fun parseRss(xml: String): List<NewsItem> {
         val out = ArrayList<NewsItem>()
-        val itemRe = Regex("<item>(.*?)</item>", RegexOption.DOT_MATCHES)
-        val titleRe = Regex("<title>(.*?)</title>", RegexOption.DOT_MATCHES)
-        val linkRe = Regex("<link>(.*?)</link>", RegexOption.DOT_MATCHES)
-        val dateRe = Regex("<pubDate>(.*?)</pubDate>", RegexOption.DOT_MATCHES)
-        val srcRe = Regex("<source[^>]*>(.*?)</source>", RegexOption.DOT_MATCHES)
+        val itemRe = Regex("(?s)<item>(.*?)</item>")
+        val titleRe = Regex("(?s)<title>(.*?)</title>")
+        val linkRe = Regex("(?s)<link>(.*?)</link>")
+        val dateRe = Regex("(?s)<pubDate>(.*?)</pubDate>")
+        val srcRe = Regex("(?s)<source[^>]*>(.*?)</source>")
         for (m in itemRe.findAll(xml).take(40)) {
             val block = m.groupValues[1]
             fun grab(re: Regex) = re.find(block)?.groupValues?.get(1) ?: ""
@@ -303,7 +303,7 @@ object Net {
     private fun unescape(s: String): String = s
         .replace("&amp;", "&").replace("&lt;", "<").replace("&gt;", ">")
         .replace("&quot;", "\"").replace("&#39;", "'").replace("&apos;", "'")
-        .replace(Regex("<!\\[CDATA\\[(.*?)\\]\\]>", RegexOption.DOT_MATCHES), "$1")
+        .replace(Regex("(?s)<!\\[CDATA\\[(.*?)\\]\\]>"), "$1")
 
     /** OpenAI-compatible chat completion. */
     suspend fun chat(apiKey: String, baseUrl: String, model: String, system: String, user: String): String =

@@ -54,6 +54,7 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -517,8 +518,9 @@ private fun DiagramView(b: BookBlock) {
         Spacer(Modifier.height(6.dp))
         if (b.kind == "bars" || b.kind == "cols") {
             val data = b.rows.mapNotNull { r ->
-                if (r.size < 2) null else (r[0] to r[1].replace(",", "").toDoubleOrNull())
-            }.filterNotNull { it.second != null }.map { it.first to it.second!! }
+                val v = if (r.size >= 2) r[1].replace(",", "").toDoubleOrNull() else null
+                if (v == null) null else (r[0] to v)
+            }
             val max = data.maxOfOrNull { it.second } ?: 1.0
             data.forEachIndexed { i, (label, value) ->
                 Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -528,7 +530,7 @@ private fun DiagramView(b: BookBlock) {
                             .background(diagColors[i % diagColors.size], RoundedCornerShape(3.dp)))
                     }
                     Spacer(Modifier.width(6.dp))
-                    Text(if (value % 1.0 == 0.0) value.toLong().toString() else ("%.2f" % value), fontSize = 10.sp, color = Navy, fontWeight = FontWeight.Bold)
+                    Text(if (value % 1.0 == 0.0) value.toLong().toString() else String.format("%.2f", value), fontSize = 10.sp, color = Navy, fontWeight = FontWeight.Bold)
                 }
             }
         } else {
@@ -958,7 +960,7 @@ private fun NewsScreen(onBack: () -> Unit) {
     fun load() {
         scope.launch {
             loading = true; err = ""
-            items = try {
+            news = try {
                 Net.news(query)
             } catch (e: Exception) {
                 err = e.message ?: "नेटवर्क त्रुटि"; emptyList()
