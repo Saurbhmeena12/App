@@ -281,6 +281,49 @@ def darken(c, t):
     return mix(c, "#000000", t)
 
 
+# ---------------------------------------------------------------- PDF text layer
+def _tight_path_precision(digits=2):
+    """Round glyph-path coordinates to `digits` decimals (0.01 pt is invisible)."""
+    try:
+        import reportlab.pdfgen.pathobject as _po
+        fmt = "%%.%df" % digits
+
+        def _fp(*args):
+            out = []
+            for v in args:
+                t = fmt % float(v)
+                if "." in t:
+                    t = t.rstrip("0").rstrip(".")
+                out.append(t if t not in ("", "-0") else "0")
+            return " ".join(out)
+
+        _po.fp_str = _fp
+    except Exception:
+        pass
+
+
+_SEARCH_FONTS = None
+
+
+def search_fonts():
+    """Register a ToUnicode-capable TTF pair for the invisible search layer."""
+    global _SEARCH_FONTS
+    if _SEARCH_FONTS is not None:
+        return _SEARCH_FONTS
+    from reportlab.pdfbase import pdfmetrics
+    from reportlab.pdfbase.ttfonts import TTFont
+    out = {}
+    for key, fn in (("dv", "NotoSansDevanagari-Regular.ttf"), ("la", "DejaVuSans.ttf")):
+        name = "SRCH-" + key
+        try:
+            pdfmetrics.registerFont(TTFont(name, os.path.join(FONT_DIR, fn)))
+            out[key] = name
+        except Exception:
+            pass
+    _SEARCH_FONTS = out
+    return out
+
+
 # ---------------------------------------------------------------- backends
 class RLBackend:
     """ReportLab backend: everything is vector."""
@@ -292,8 +335,13 @@ class RLBackend:
         self.HexColor = HexColor
         self.c = _canvas.Canvas(path, pagesize=(page_w, page_h), invariant=0)
         self.c.setTitle("भारत समसामयिकी 2026")
+        self.c.setAuthor("समसामयिकी 2026 — वार्षिक समसामयिकी")
+        self.c.setSubject("भारत समसामयिकी 2026 — SSC / RRB NTPC / RPSC / UPSC")
+        self.c.setKeywords("समसामयिकी 2026, current affairs 2026, Hindi, SSC, RRB NTPC")
         self.W, self.H = page_w, page_h
         self._path = None
+        self.searchable = True
+        _tight_path_precision(int(os.environ.get("PDFBOOK_PRECISION", "2")))
 
     def show_page(self):
         self.c.showPage()
@@ -533,9 +581,14 @@ class Doc:
     def _draw_text_run(self, x, y, text, size, color, weight="Regular"):
         F = fonts()
         cx = x
+        prev_end = None
         for chunk, fk, wt in text_runs(text):
             if not chunk:
                 continue
+            if (prev_end is not None and not chunk.startswith(" ")
+                    and cx - prev_end > 0.32 * size):
+                self._search_text(cx, y, " ", size, fk)
+            self._search_text(cx, y, chunk, size, fk)
             w = wt if wt != "Regular" else weight
             w = WEIGHT_ALIAS.get(w, w)
             if (fk, w) not in F:
@@ -561,7 +614,28 @@ class Doc:
                     if ops:
                         self.b.add_ops(ops, cx + pos.x_offset * scale, y + pos.y_offset * scale, scale)
                 cx += pos.x_advance * scale
+            prev_end = cx
             self.b.end_path(color)
+
+    def _search_text(self, x, y, s, size, fk):
+        """Invisible (Tr 3) text so the vector-drawn Devanagari stays searchable."""
+        if not getattr(self.b, "searchable", False):
+            return
+        if not s.strip():
+            return
+        try:
+            key = "dv" if fk == "dv" else "la"
+            name = search_fonts().get(key)
+            if not name:
+                return
+            c = self.b.c
+            t = c.beginText(x, y)
+            t.setFont(name, size)
+            t._code.append("3 Tr")
+            t.textOut(s)
+            c.drawText(t)
+        except Exception:
+            pass
 
     # ---- blocks ------------------------------------------------------
     def rect(self, x_top, y_top, w, h, fill=None, stroke=None, lw=0.6, radius=0, dash=None):

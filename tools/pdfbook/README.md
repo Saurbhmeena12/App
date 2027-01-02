@@ -39,6 +39,11 @@ python3 -m venv .venv
 ## Notes
 
 - Devanagari is shaped with HarfBuzz and drawn as vector outlines, so the PDF renders
-  identically on any device; text is not copy-selectable and the file is ~67 MB.
-- Chapter and section TOC entries are clickable internal links (PDF destinations).
+  identically on any device. An **invisible text layer** (`Tr 3`, Noto Sans Devanagari +
+  DejaVu subset fonts with ToUnicode CMaps) is emitted alongside every run, so the book is
+  fully **searchable and copyable** (~214k extractable characters).
+- Glyph-path coordinates are rounded to 2 decimals (`PDFBOOK_PRECISION=1` gives ~37 MB
+  instead of ~49 MB with a sub-pixel, imperceptible difference).
+- Chapter and section TOC entries are clickable internal links (PDF destinations, 107 links).
+- PDF metadata (title/author/subject/keywords) is set for both Hindi and English search.
 - Colours: navy `#12305B`, gold `#C9A227`; box kinds red/blue/green/orange/purple.
