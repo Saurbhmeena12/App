@@ -33,6 +33,19 @@ python3 -m venv .venv
 `@TABLE|hdr;hdr;hdr|w1,w2,w3` rows… `@ENDTABLE` · `@MCQ|q|o1;o2;o3;o4|answer|solution` ·
 `@TL|`, `@KV|`, `@TWO|`, `@PAGE`.
 
+**Diagrams** — vector infographics, one per block, rows are `|`-separated:
+
+```
+@DIAGRAM|bars|शीर्षक          # horizontal bar chart  label|value[|colour]
+@DIAGRAM|cols|शीर्षक          # column chart          label|value[|colour]
+@DIAGRAM|donut|शीर्षक         # donut + legend        label|value[|colour]
+@DIAGRAM|flow|शीर्षक          # arrow chain           step (one per row)
+@DIAGRAM|mind|शीर्षक          # 2-column mind map     branch|item, item, item
+@DIAGRAM|timeline|शीर्षक      # alternating timeline  date|text
+@DIAGRAM|stats|शीर्षक         # stat-card grid        value|label[|colour]
+@ENDDIAGRAM
+```
+
 **`;` is the cell/option delimiter** — never type it inside a table cell or an MCQ option
 (use commas or `•`). Inline marks: `<b>bold</b>`, `<s>…</s>` (symbol fallback), `<m>` (mono).
 
@@ -46,4 +59,7 @@ python3 -m venv .venv
   instead of ~49 MB with a sub-pixel, imperceptible difference).
 - Chapter and section TOC entries are clickable internal links (PDF destinations, 107 links).
 - PDF metadata (title/author/subject/keywords) is set for both Hindi and English search.
-- Colours: navy `#12305B`, gold `#C9A227`; box kinds red/blue/green/orange/purple.
+- Colours: navy `#12305B`, gold `#C9A227`; box kinds red/blue/green/orange/purple;
+  diagram palette `DIAG_COLORS` (8 accents) lives at the top of `layout.py`.
+- Diagram blocks need `wedge`/`poly` backend primitives (ReportLab `wedge` + path, PIL
+  `pieslice` + `polygon`); both are implemented, so `--png` previews work too.

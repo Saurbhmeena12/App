@@ -9,6 +9,8 @@ NAVY_D = "#0B2244"
 NAVY_L = "#1D4B87"
 GOLD = "#C9A227"
 GOLD_L = "#E9D48A"
+DIAG_COLORS = ["#1D4B87", "#12305B", "#C9A227", "#1B6B3A", "#B3261E", "#B45309",
+               "#5B2E91", "#0E7490"]
 PAPER = "#FFFFFF"
 INK = "#16202E"
 GREY = "#5B6675"
@@ -316,6 +318,309 @@ class Flow:
         self.y += space_after
 
     # ---------------------------------------------------------------- MCQ
+
+    # ---------------------------------------------------------- diagram helpers
+    def wedge(self, cx, cy, r, a0, a1, fill=None):
+        fn = getattr(self.doc.b, "wedge", None)
+        if fn:
+            fn(cx, self.doc._y(cy), r, a0, a1, fill)
+
+    def poly(self, pts, fill=None):
+        fn = getattr(self.doc.b, "poly", None)
+        if fn:
+            fn([(px, self.doc._y(py)) for px, py in pts], fill)
+
+    def _clip(self, s, size, weight, maxw):
+        if measure(s, size, weight) <= maxw:
+            return s
+        while len(s) > 1 and measure(s + "…", size, weight) > maxw:
+            s = s[:-1]
+        return s + "…"
+
+    # ---------------------------------------------------------- diagrams
+    def diagram(self, kind, title, rows, width=None):
+        """Render a vector infographic. Returns nothing; advances self.y."""
+        x = self.x
+        w = width or self.w
+        fn = getattr(self, "_dg_" + kind, None)
+        if fn is None:
+            return
+        h = fn(x, w, title, rows, dry=True)
+        self.ensure(h + 4)
+        self.y += 1
+        fn(x, w, title, rows, dry=False)
+        self.y += h + 8
+
+    def _dg_head(self, x, w, title, y):
+        if not title:
+            return y
+        self.b_rect(x, y, w, 14, fill=mix(NAVY, "#FFFFFF", 0.92), radius=2)
+        self.b_rect(x, y, 3.5, 14, fill=GOLD)
+        self.text(x + 8, self.baseline(y + 0.6, 8.6, 12.5), title, 8.6, "Bold", NAVY)
+        return y + 17
+
+    def _dg_bars(self, x, w, title, rows, dry=False):
+        data = []
+        for r in rows:
+            parts = [p.strip() for p in r]
+            if len(parts) < 2:
+                continue
+            try:
+                v = float(parts[1].replace(",", ""))
+            except ValueError:
+                continue
+            data.append((parts[0], v, parts[2] if len(parts) > 2 else ""))
+        if not data:
+            return 0
+        lw = min(148, max(70, w * 0.30))
+        rowh = 15.0
+        h = (17 if title else 0) + len(data) * rowh + 2
+        if dry:
+            return h
+        y = self._dg_head(x, w, title, self.y)
+        x0 = x + lw + 6
+        x1 = x + w - 46
+        vmax = max(v for _, v, _ in data) or 1.0
+        for i, (lab, val, col) in enumerate(data):
+            c = col or DIAG_COLORS[i % len(DIAG_COLORS)]
+            self.text(x, self.baseline(y + 1, 8.0, rowh), self._clip(lab, 8.0, "Regular", lw),
+                      8.0, "Regular", INK)
+            bw = max(2.0, (x1 - x0) * (val / vmax))
+            self.b_rect(x0, y + 2.4, x1 - x0, 8.6, fill="#EFF2F7", radius=2)
+            self.b_rect(x0, y + 2.4, bw, 8.6, fill=c, radius=2)
+            self.text(x + w, self.baseline(y + 1, 7.9, rowh), ("%g" % val), 7.9, "Bold",
+                      NAVY, fk="la", align="right")
+            y += rowh
+        return h
+
+    def _dg_cols(self, x, w, title, rows, dry=False):
+        data = []
+        for r in rows:
+            parts = [p.strip() for p in r]
+            if len(parts) < 2:
+                continue
+            try:
+                v = float(parts[1].replace(",", ""))
+            except ValueError:
+                continue
+            data.append((parts[0], v, parts[2] if len(parts) > 2 else ""))
+        if not data:
+            return 0
+        n = len(data)
+        gap = 7
+        cw = (w - (n - 1) * gap) / float(n)
+        chart_h = 86.0
+        lab_h = 26.0
+        h = (17 if title else 0) + chart_h + 8 + lab_h
+        if dry:
+            return h
+        y0 = self._dg_head(x, w, title, self.y)
+        base = y0 + chart_h
+        vmax = max(v for _, v, _ in data) or 1.0
+        for i, (lab, val, col) in enumerate(data):
+            c = col or DIAG_COLORS[i % len(DIAG_COLORS)]
+            bx = x + i * (cw + gap)
+            bh = max(2.0, chart_h * (val / vmax))
+            self.b_rect(bx + cw * 0.18, base - bh, cw * 0.64, bh, fill=c, radius=2)
+            self.text(bx + cw / 2.0, base - bh - 9.5, "%g" % val, 7.6, "Bold", NAVY,
+                      fk="la", align="center")
+            lines = wrap(lab, 7.3, cw - 2, "Regular")[:2]
+            ly = base + 3
+            for ln in lines:
+                self.text(bx + cw / 2.0, self.baseline(ly, 7.3, 9.2), ln, 7.3, "Regular",
+                          INK, align="center")
+                ly += 9.2
+        self.rule(x, base + 0.5, w, "#C9D2DF", 0.8)
+        return h
+
+    def _dg_donut(self, x, w, title, rows, dry=False):
+        data = []
+        for r in rows:
+            parts = [p.strip() for p in r]
+            if len(parts) < 2:
+                continue
+            try:
+                v = float(parts[1].replace(",", ""))
+            except ValueError:
+                continue
+            data.append((parts[0], v, parts[2] if len(parts) > 2 else ""))
+        if not data:
+            return 0
+        R = 44.0
+        total = sum(v for _, v, _ in data) or 1.0
+        rowh = 13.0
+        h = (17 if title else 0) + max(2 * R + 4, len(data) * rowh) + 2
+        if dry:
+            return h
+        y = self._dg_head(x, w, title, self.y)
+        cx = x + R + 4
+        cy = y + R + 2
+        a = 0.0
+        for i, (lab, val, col) in enumerate(data):
+            c = col or DIAG_COLORS[i % len(DIAG_COLORS)]
+            sweep = 360.0 * val / total
+            self.wedge(cx, cy, R, a, a + sweep, fill=c)
+            a += sweep
+        self.wedge(cx, cy, R * 0.60, 0, 360, fill="#FFFFFF")
+        self.text(cx, cy - 1.5, "%g" % round(total, 2), 11.5, "Bold", NAVY, fk="la",
+                  align="center")
+        self.text(cx, cy + 10.5, "कुल", 7.2, "Regular", GREY, align="center")
+        ly = y + 3
+        lx = x + 2 * R + 22
+        for i, (lab, val, col) in enumerate(data):
+            c = col or DIAG_COLORS[i % len(DIAG_COLORS)]
+            self.b_rect(lx, ly + 1.5, 7.5, 7.5, fill=c, radius=1.5)
+            self.text(lx + 12, self.baseline(ly, 8.1, rowh),
+                      self._clip(lab, 8.1, "Regular", w - (lx - x) - 74), 8.1, "Regular", INK)
+            self.text(x + w, self.baseline(ly, 8.1, rowh),
+                      "%g  (%.1f%%)" % (val, 100.0 * val / total), 8.1, "Bold", NAVY,
+                      fk="la", align="right")
+            ly += rowh
+        return h
+
+    def _dg_flow(self, x, w, title, rows, dry=False):
+        steps = [r[0].strip() for r in rows if r and r[0].strip()]
+        if not steps:
+            return 0
+        per = 3 if len(steps) > 4 else len(steps)
+        per = max(1, min(per, 4))
+        nrows = (len(steps) + per - 1) // per
+        gap = 13.0
+        bw = (w - (per - 1) * gap) / per
+        boxh = 26.0
+        rowh = boxh + 12
+        h = (17 if title else 0) + nrows * rowh + 2
+        if dry:
+            return h
+        y = self._dg_head(x, w, title, self.y)
+        for i, s in enumerate(steps):
+            r, cidx = divmod(i, per)
+            bx = x + cidx * (bw + gap)
+            by = y + r * rowh
+            self.b_rect(bx, by, bw, boxh, fill="#EAF1FB", stroke="#B9CBE4", lw=0.6, radius=3)
+            lines = wrap(s, 7.7, bw - 8, "Regular")[:2]
+            ty = by + (boxh - len(lines) * 9.2) / 2.0 + 1
+            for ln in lines:
+                self.text(bx + bw / 2.0, self.baseline(ty, 7.7, 9.2), ln, 7.7, "Bold", NAVY,
+                          align="center")
+                ty += 9.2
+            if cidx < per - 1 and i < len(steps) - 1:
+                ax = bx + bw + 2
+                ay = by + boxh / 2.0
+                self.poly([(ax, ay - 3.4), (ax + 6.5, ay), (ax, ay + 3.4)], fill=GOLD)
+        return h
+
+    def _dg_mind(self, x, w, title, rows, dry=False):
+        branches = []
+        for r in rows:
+            parts = [p.strip() for p in r]
+            if len(parts) < 2:
+                continue
+            branches.append((parts[0], [t.strip() for t in parts[1].split(",") if t.strip()]))
+        if not branches:
+            return 0
+        cw = (w - 12) / 2.0
+        heights = []
+        for name, items in branches:
+            lines = wrap("• " + items[0], 7.6, cw - 12, "Regular") if items else [""]
+            n = 0
+            for it in items:
+                n += len(wrap("• " + it, 7.6, cw - 12, "Regular"))
+            heights.append(16 + n * 9.6 + 5)
+        nrows = (len(branches) + 1) // 2
+        rows_h = []
+        for i in range(nrows):
+            a = heights[2 * i] if 2 * i < len(heights) else 0
+            b = heights[2 * i + 1] if 2 * i + 1 < len(heights) else 0
+            rows_h.append(max(a, b))
+        h = (17 if title else 0) + sum(rows_h) + 6 * max(0, nrows - 1) + 2
+        if dry:
+            return h
+        y = self._dg_head(x, w, title, self.y)
+        for i, (name, items) in enumerate(branches):
+            r, cidx = divmod(i, 2)
+            bx = x + cidx * (cw + 12)
+            by = y + sum(rows_h[:r]) + 6 * r
+            bh = heights[i]
+            self.b_rect(bx, by, cw, bh, fill="#F7F9FC", stroke="#D3DCE8", lw=0.6, radius=3)
+            self.b_rect(bx, by, cw, 14, fill=NAVY if cidx == 0 else "#1B6B3A", radius=3)
+            self.text(bx + 7, self.baseline(by + 0.6, 8.2, 12.5), name, 8.2, "Bold", "#FFFFFF")
+            ty = by + 17
+            for it in items:
+                for ln in wrap("• " + it, 7.6, cw - 12, "Regular"):
+                    self.text(bx + 7, self.baseline(ty, 7.6, 9.6), ln, 7.6, "Regular", INK)
+                    ty += 9.6
+        return h
+
+    def _dg_timeline(self, x, w, title, rows, dry=False):
+        items = []
+        for r in rows:
+            parts = [p.strip() for p in r]
+            if len(parts) >= 2:
+                items.append((parts[0], parts[1]))
+        if not items:
+            return 0
+        n = len(items)
+        seg = w / float(n)
+        axis_off = 44.0
+        h = (17 if title else 0) + axis_off + 40
+        if dry:
+            return h
+        y0 = self._dg_head(x, w, title, self.y)
+        axis = y0 + axis_off
+        self.rule(x + 6, axis, w - 12, "#C9D2DF", 1.4)
+        for i, (date, text) in enumerate(items):
+            cx = x + 6 + (w - 12) * (i + 0.5) / n
+            up = (i % 2 == 0)
+            self.wedge(cx, axis, 4.4, 0, 360, fill=NAVY if up else GOLD)
+            lines = wrap(text, 7.3, seg - 8, "Regular")[:3]
+            if up:
+                ty = axis - 13
+                self.text(cx, ty, date, 7.8, "Bold", NAVY, fk="dv", align="center")
+                ly = ty - 10.5
+                for ln in lines:
+                    self.text(cx, ly, ln, 7.3, "Regular", INK, align="center")
+                    ly -= 8.8
+            else:
+                ty = axis + 15
+                self.text(cx, ty, date, 7.8, "Bold", NAVY, fk="dv", align="center")
+                ly = ty + 9.5
+                for ln in lines:
+                    self.text(cx, ly, ln, 7.3, "Regular", INK, align="center")
+                    ly += 8.8
+        return h
+
+    def _dg_stats(self, x, w, title, rows, dry=False):
+        data = []
+        for r in rows:
+            parts = [p.strip() for p in r]
+            if len(parts) >= 2:
+                data.append((parts[0], parts[1], parts[2] if len(parts) > 2 else ""))
+        if not data:
+            return 0
+        cols = 3 if len(data) <= 3 else 4
+        nrows = (len(data) + cols - 1) // cols
+        gap = 8
+        cw = (w - (cols - 1) * gap) / cols
+        ch = 42.0
+        h = (17 if title else 0) + nrows * ch + (nrows - 1) * gap
+        if dry:
+            return h
+        y = self._dg_head(x, w, title, self.y)
+        for i, (val, lab, col) in enumerate(data):
+            r, cidx = divmod(i, cols)
+            bx = x + cidx * (cw + gap)
+            by = y + r * (ch + gap)
+            c = col or DIAG_COLORS[i % len(DIAG_COLORS)]
+            self.b_rect(bx, by, cw, ch, fill="#F5F8FC", stroke=mix(c, "#FFFFFF", 0.6),
+                        lw=0.7, radius=3)
+            self.b_rect(bx, by, 3.5, ch, fill=c)
+            self.text(bx + 10, by + 15, self._clip(val, 13.5, "Bold", cw - 18), 13.5, "Bold",
+                      c, fk="la")
+            for j, ln in enumerate(wrap(lab, 7.5, cw - 18, "Regular")[:2]):
+                self.text(bx + 10, by + 26 + j * 9.2, ln, 7.5, "Regular", GREY)
+        return h
+
     def mcq(self, n, q, options, answer, expl, size=8.9, leading=12.9):
         x = self.x
         w = self.w

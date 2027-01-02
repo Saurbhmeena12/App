@@ -32,7 +32,8 @@ class NullBackend:
 
 # ---------------------------------------------------------------- parser
 TAGS = ("@H1|", "@H2|", "@H3|", "@P|", "@B|", "@N|", "@BOX:", "@TABLE", "@MCQ|",
-        "@PAGE", "@NOTE|", "@TL|", "@KV|", "@TWO|", "@ENDBOX", "@ENDTABLE")
+        "@PAGE", "@NOTE|", "@TL|", "@KV|", "@TWO|", "@ENDBOX", "@ENDTABLE",
+        "@DIAGRAM|", "@ENDDIAGRAM")
 
 
 def _is_block_end(line):
@@ -101,6 +102,18 @@ def parse_file(path):
             ans = parts[3] if len(parts) > 3 else ""
             exp = parts[4] if len(parts) > 4 else ""
             blocks.append({"t": "mcq", "q": q, "opts": opts, "ans": ans, "exp": exp})
+        elif line.startswith("@DIAGRAM|"):
+            parts = line.split("|")
+            kind = parts[1].strip() if len(parts) > 1 else "bars"
+            title = parts[2].strip() if len(parts) > 2 else ""
+            rows = []
+            i += 1
+            while i < len(lines) and not lines[i].startswith("@ENDDIAGRAM"):
+                t = lines[i].rstrip()
+                if t.strip():
+                    rows.append(t.split("|"))
+                i += 1
+            blocks.append({"t": "diagram", "kind": kind, "title": title, "rows": rows})
         elif line.startswith("@PAGE"):
             blocks.append({"t": "page"})
         elif line.startswith("@NOTE|"):
@@ -190,7 +203,7 @@ class Book:
                8.8, "Regular", "#E6ECF6")
         f.text(42, 502, "विषय-वार: अर्थव्यवस्था, विज्ञान व अंतरिक्ष, रक्षा, खेल, पुरस्कार, नियुक्तियां, दिवस,",
                8.8, "Regular", "#E6ECF6")
-        f.text(42, 516, "रिपोर्ट व रैंकिंग, पर्यावरण, चुनाव, संविधान व न्यायपालिका, संस्कृति, योजनाएं",
+        f.text(42, 516, "रिपोर्ट व रैंकिंग, पर्यावरण, चुनाव, संविधान, संस्कृति, योजनाएं + 22 इन्फोग्राफिक्स",
                8.8, "Regular", "#E6ECF6")
         f.text(42, 556, "परीक्षा हेतु उपयोगी", 10.5, "Bold", GOLD)
         f.text(42, 574, "SSC (CGL/CHSL/MTS) • रेलवे (NTPC/Group D) • RPSC • UPSC • बैंकिंग • पुलिस",
@@ -245,7 +258,7 @@ class Book:
         f.doc._draw_chrome()
         f.y = f.doc.margin["t"]
         f.heading("विषय-सूची", 1, space_before=0, space_after=2)
-        f.paragraph("कुल 26 अध्याय • 300+ बहुविकल्पीय प्रश्न • 500 एक-पंक्ति तथ्य • 200 आंकड़े",
+        f.paragraph("कुल 27 अध्याय • 366 बहुविकल्पीय प्रश्न • 22 इन्फोग्राफिक्स • 500 एक-पंक्ति तथ्य • 200 आंकड़े",
                     size=8.6, color=GREY, space_after=8)
         x0 = f.x
         colw = f.w
@@ -317,6 +330,8 @@ class Book:
                 self.kv_row(blk["k"], blk["v"])
             elif t == "two":
                 self.two_col(blk)
+            elif t == "diagram":
+                f.diagram(blk["kind"], blk["title"], blk["rows"])
 
     def timeline_row(self, date, text):
         f = self.f
@@ -408,7 +423,11 @@ class Book:
         f.b_rect(f.x, f.y, f.w, 96, fill=NAVY, radius=4)
         f.b_rect(f.x, f.y + 96, f.w, 3, fill=GOLD)
         f.text(f.x + 18, f.y + 26, "अध्याय " + blk["num"], 10, "Bold", GOLD)
-        f.text(f.x + 18, f.y + 62, blk["title"], 22, "Black", "#FFFFFF")
+        tsize = 22.0
+        avail = f.w - 96
+        while tsize > 14.0 and measure(blk["title"], tsize, "Black") > avail:
+            tsize -= 0.6
+        f.text(f.x + 18, f.y + 62, blk["title"], tsize, "Black", "#FFFFFF")
         if blk["sub"]:
             f.text(f.x + 18, f.y + 84, blk["sub"], 9.4, "Medium", "#C9D6EA")
         # big number watermark
