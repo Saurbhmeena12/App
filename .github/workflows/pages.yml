@@ -30,6 +30,8 @@ jobs:
           cp app/src/main/assets/current_affairs_2026.json web/book.json
 
       - uses: actions/configure-pages@v5
+        with:
+          enablement: true
 
       - uses: actions/upload-pages-artifact@v3
         with:
