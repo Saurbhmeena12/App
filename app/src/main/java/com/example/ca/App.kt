@@ -145,6 +145,7 @@ sealed class Route {
 fun SamasyikiApp() {
     val ctx = LocalContext.current
     var ready by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf<Route>(Route.Home) }
 
     LaunchedEffect(Unit) {
         Workspace.init(ctx)
@@ -181,6 +182,7 @@ fun SamasyikiApp() {
                     Button(onClick = {
                         BookStore.load(ctx)
                         route = Route.Home
+                        ready = true
                     }) { Text("फिर कोशिश करें") }
                     Spacer(Modifier.height(8.dp))
                     Text("यदि समस्या बनी रहे तो Settings → सारा डेटा साफ़ करें, या ऐप को पुनः इंस्टॉल करें।",
@@ -188,7 +190,6 @@ fun SamasyikiApp() {
                 }
             }
         } else {
-            var route by remember { mutableStateOf<Route>(Route.Home) }
             val tabs = listOf(Route.Home, Route.Chapters, Route.Search, Route.Ai, Route.Workspace)
             Scaffold(
                 containerColor = Paper,
