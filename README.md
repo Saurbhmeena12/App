@@ -108,3 +108,46 @@ Gradle build and kept only for reference; see `legacy/learning-app/README.md`.
   replaced with a job that runs `gradle :app:assembleDebug` + `:app:testDebugUnitTest`.
 * `.build-outputs/app-debug.apk` is a placeholder file, not a real APK.
 * No `LICENSE` file is present even though the app is described as MIT licensed.
+
+---
+
+## 📱 समसामयिकी 2026 — Android app
+
+A complete offline-first Android app (Kotlin + Jetpack Compose) that ships the whole
+2026 current-affairs book, with an AI tutor, auto-updating data, live news and a
+personal workspace.
+
+### Install on your phone
+1. Open the **latest release** and download the APK:
+   `https://github.com/Saurbhmeena12/App/releases/latest/download/app-debug.apk`
+2. Allow "Install unknown apps" for your browser when prompted.
+3. Install and open **समसामयिकी 2026** (min Android 7.0 / API 24).
+
+Every push to this branch rebuilds the APK in CI and publishes it as a GitHub release
+(`apk-<timestamp>`), so the link above always points at the newest build.
+
+### What's inside
+| Area | Details |
+|------|---------|
+| Book | 27 chapters · 122 sections · 366 MCQs · 22 infographics, bundled as `app/src/main/assets/current_affairs_2026.json` (490 KB) |
+| Reader | paragraphs, bullets, colour-coded boxes (red/blue/green/orange/purple), tables, MCQ cards, timelines, bar/column infographics |
+| Practice | per-chapter MCQ quiz with instant answer + explanation, score, accuracy tracking |
+| AI tutor | OpenAI-compatible chat (Gemini / OpenAI / any compatible endpoint — key in Settings); keyword retrieval over the book, offline extractive fallback when no key |
+| Auto-update | on launch (6 h throttle) + manual "अभी जाँचें": downloads a newer JSON bundle, caches it and switches to it |
+| News | Google News RSS feed (configurable query) — current affairs headlines that open in the browser |
+| Workspace | notes per chapter, bookmarks, daily planner, streak + accuracy stats, clipboard export, reset |
+
+### How the data gets in
+`tools/build_app_data.py` converts `content/*.txt` (the book's Hindi DSL) into the app's
+JSON bundle. Regenerate with `.venv/bin/python tools/build_app_data.py`; CI also runs it
+on every build.
+
+### Building the APK yourself
+The Gradle wrapper isn't committed; use any Gradle 9.3.1+ (AGP 9.1.1 requires it):
+
+```bash
+gradle assembleDebug          # -> app/build/outputs/apk/debug/app-debug.apk
+```
+
+CI workflow: `.github/workflows/android.yml` (builds, uploads the APK artifact, publishes
+a GitHub release, and surfaces compiler errors as check annotations).
