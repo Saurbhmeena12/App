@@ -19,3 +19,11 @@
 # If you keep the line number information, uncomment this to
 # hide the original source file name.
 #-renamesourcefileattribute SourceFile
+
+# --- समसामयिकी 2026: Moshi + data classes are resolved reflectively ---
+-keep class com.squareup.moshi.** { *; }
+-keep class com.example.ca.** { *; }
+-keep class kotlin.Metadata { *; }
+-keepclassmembers class com.example.ca.** { *; }
+-dontwarn kotlin.reflect.**
+-dontwarn com.squareup.moshi.**
