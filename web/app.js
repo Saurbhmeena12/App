@@ -45,9 +45,15 @@ function toast(t){
 /* ---------------------------------------------------------------- data */
 
 async function loadBook(){
-  const res = await fetch('book.json', { cache: 'no-store' });
-  if (!res.ok) throw new Error('book.json ' + res.status);
-  S.book = await res.json();
+  let data;
+  if (window.__BOOK__){                 // single-file build (offline, no server)
+    data = window.__BOOK__;
+  } else {
+    const res = await fetch('book.json', { cache: 'no-store' });
+    if (!res.ok) throw new Error('book.json ' + res.status);
+    data = await res.json();
+  }
+  S.book = data;
   S.index = [];
   for (const c of S.book.chapters){
     const head = `अध्याय ${c.num} — ${c.title}`;
