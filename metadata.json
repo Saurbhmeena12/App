@@ -1,6 +1,8 @@
 {
-  "name": "SSC Prep Mastery",
-  "description": "Adaptive SSC exam preparation with mock tests, PYQs, detailed analytics, daily current affairs, and Gemini AI weakness analyzer.",
+  "name": "समसामयिकी 2026 — SSC/RPSC Current Affairs",
+  "description": "Offline Android app with the complete 2026 current-affairs book (Hindi): 27 chapters, 366 MCQs, infographics, AI tutor, live news, auto-updating data and a personal study workspace.",
   "requestFramePermissions": [],
-  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }
