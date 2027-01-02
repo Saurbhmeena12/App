@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12305B">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>समसामयिकी 2026</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<style>
+  :root{
+    --navy:#12305B; --navy2:#1D4B87; --gold:#C9A227; --ink:#16202E; --paper:#F4F6FA;
+    --line:#E3E9F1; --muted:#5B6675; --green:#1B6B3A; --red:#B3261E; --blue:#1D4B87;
+    --orange:#C2571A; --purple:#5B2E91;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;height:100%}
+  body{
+    font-family:"Noto Sans Devanagari","Nirmala UI","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:var(--paper); color:var(--ink); font-size:15px; line-height:1.55;
+    padding-bottom:calc(64px + env(safe-area-inset-bottom));
+  }
+  #app{max-width:820px;margin:0 auto;min-height:100vh;background:var(--paper)}
+  header.top{
+    position:sticky;top:0;z-index:20;background:var(--navy);color:#fff;
+    padding:12px 14px calc(12px + env(safe-area-inset-top)*0);
+    display:flex;align-items:center;gap:10px;box-shadow:0 2px 10px rgba(0,0,0,.18)
+  }
+  header.top h1{font-size:17px;margin:0;font-weight:800;flex:1;line-height:1.25}
+  header.top .sub{font-size:11px;color:#C9D6EA;font-weight:400}
+  .iconbtn{background:rgba(255,255,255,.12);border:0;color:#fff;border-radius:10px;
+    width:36px;height:36px;font-size:17px;display:grid;place-items:center;cursor:pointer}
+  .iconbtn:active{background:rgba(255,255,255,.25)}
+  main{padding:12px 12px 24px}
+  .hero{background:linear-gradient(150deg,#12305B,#1D4B87);color:#fff;border-radius:16px;padding:16px;margin-bottom:12px}
+  .hero h2{margin:0 0 2px;font-size:22px;font-weight:800}
+  .hero p{margin:0;font-size:11.5px;color:#C9D6EA}
+  .chips{display:flex;gap:8px;margin-top:10px}
+  .chip{flex:1;background:rgba(255,255,255,.12);border:1px solid rgba(233,212,138,.3);
+    border-radius:10px;padding:8px 6px;text-align:center;font-size:11px;color:#E7EDF7}
+  .chip b{display:block;font-size:17px;color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin:12px 0}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:12px;padding:10px}
+  .stat b{display:block;font-size:18px}
+  .stat span{font-size:11px;color:var(--muted)}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:0;cursor:pointer;
+    border-radius:12px;padding:11px 14px;font-size:13.5px;font-weight:700;font-family:inherit}
+  .btn.navy{background:var(--navy);color:#fff}
+  .btn.gold{background:var(--gold);color:#3A2E00}
+  .btn.purple{background:var(--purple);color:#fff}
+  .btn.ghost{background:#fff;color:var(--navy);border:1px solid var(--line)}
+  .btn.block{display:flex;width:100%}
+  .row{display:flex;gap:8px}
+  .row>*{flex:1}
+  h3.sec{font-size:13px;color:var(--navy);font-weight:800;margin:18px 4px 8px;
+    text-transform:none;letter-spacing:.02em}
+  .card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin-bottom:8px}
+  .chapter{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);
+    border-radius:14px;padding:11px;margin-bottom:8px;cursor:pointer}
+  .chapter:active{background:#F7FAFF}
+  .chapter .num{width:38px;height:38px;border-radius:10px;background:var(--navy);color:#fff;
+    display:grid;place-items:center;font-weight:800;font-size:13px;flex:none}
+  .chapter.done .num{background:var(--green)}
+  .chapter .t{flex:1;min-width:0}
+  .chapter .t b{display:block;font-size:13.5px;font-weight:700}
+  .chapter .t span{font-size:11px;color:var(--muted)}
+  .chapter .go{color:var(--green);font-weight:800;font-size:13px;padding:4px}
+  /* --- reader blocks --- */
+  .sec-title{background:#EAF0F8;border-radius:10px;padding:10px 12px;font-weight:800;
+    font-size:14px;color:var(--navy);margin:14px 0 8px}
+  p.par{margin:0 0 8px;font-size:14.5px;text-align:justify}
+  ul.bul{margin:0 0 8px;padding-left:20px}
+  ul.bul li{margin-bottom:4px;font-size:14px}
+  .box{border-radius:12px;padding:10px 12px;margin:10px 0;border-left:5px solid}
+  .box b{display:block;font-size:12.5px;margin-bottom:4px}
+  .box .b{font-size:13px;margin:0 0 3px}
+  .box.red{background:#FDECEA;border-color:var(--red);color:#7A1D17}
+  .box.blue{background:#EAF1FB;border-color:var(--blue);color:#143A6B}
+  .box.green{background:#EAF6EE;border-color:var(--green);color:#14502B}
+  .box.orange{background:#FDF1E6;border-color:var(--orange);color:#7A3A10}
+  .box.purple{background:#F1ECFA;border-color:var(--purple);color:#3E2170}
+  table.tbl{width:100%;border-collapse:collapse;margin:10px 0;font-size:12.5px;background:#fff;
+    border:1px solid var(--line);border-radius:10px;overflow:hidden;display:block;overflow-x:auto}
+  table.tbl th{background:var(--navy);color:#fff;text-align:left;padding:7px 8px;font-weight:700;white-space:nowrap}
+  table.tbl td{padding:7px 8px;border-top:1px solid var(--line);vertical-align:top}
+  table.tbl tr:nth-child(even) td{background:#FAFCFE}
+  .diag{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:12px 0}
+  .diag h4{margin:0 0 8px;font-size:12.5px;color:var(--navy)}
+  .bar{display:flex;align-items:center;gap:8px;margin-bottom:6px;font-size:11.5px}
+  .bar .lab{width:38%;min-width:90px;color:var(--ink)}
+  .bar .track{flex:1;height:12px;background:#EFF2F7;border-radius:4px;overflow:hidden}
+  .bar .fill{height:100%;border-radius:4px}
+  .bar .val{width:64px;text-align:right;font-weight:700;color:var(--navy);flex:none}
+  .statgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:8px}
+  .statgrid div{background:#F7F9FD;border:1px solid var(--line);border-radius:10px;padding:8px}
+  .statgrid b{display:block;font-size:14px;color:var(--navy)}
+  .statgrid span{font-size:11px;color:var(--muted)}
+  .tl{position:relative;padding-left:18px}
+  .tl:before{content:"";position:absolute;left:5px;top:4px;bottom:4px;width:2px;background:#D6DEEA}
+  .tl .it{position:relative;margin-bottom:10px;font-size:13px}
+  .tl .it:before{content:"";position:absolute;left:-17px;top:5px;width:10px;height:10px;
+    border-radius:50%;background:var(--gold);border:2px solid #fff;box-shadow:0 0 0 1px #E6D28A}
+  .tl .it b{color:var(--navy);font-size:12px;display:block}
+  .flow{display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+  .flow .step{background:#EAF0F8;border:1px solid #D6DEEA;border-radius:8px;padding:6px 9px}
+  .flow .arrow{color:var(--gold);font-weight:800}
+  .donut{display:flex;flex-wrap:wrap;gap:6px;font-size:12px}
+  .donut .seg{background:#F7F9FD;border:1px solid var(--line);border-radius:8px;padding:6px 9px}
+  .donut .seg b{color:var(--navy)}
+  .mcq{background:#fff;border:1px solid var(--line);border-radius:14px;padding:12px;margin:10px 0}
+  .mcq .q{font-weight:700;font-size:14px;margin-bottom:8px}
+  .mcq .opt{display:flex;gap:8px;align-items:flex-start;padding:7px 9px;border:1px solid var(--line);
+    border-radius:10px;margin-bottom:6px;font-size:13px;cursor:pointer;background:#FBFCFE}
+  .mcq .opt.sel{border-color:var(--navy);background:#EAF1FB}
+  .mcq .opt.right{border-color:var(--green);background:#EAF6EE}
+  .mcq .opt.wrong{border-color:var(--red);background:#FDECEA}
+  .mcq .ans{margin-top:8px;font-size:12.5px;padding:8px 10px;border-radius:10px;background:#F2F7FF;border:1px solid #D6E4FA}
+  /* --- nav --- */
+  nav.bottom{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;
+    background:#fff;border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+  nav.bottom button{flex:1;background:none;border:0;padding:9px 2px 7px;font-size:10px;color:#7A8798;
+    font-family:inherit;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:2px}
+  nav.bottom button.on{color:var(--navy);font-weight:800}
+  nav.bottom .ic{font-size:19px;line-height:1}
+  /* --- misc --- */
+  .muted{color:var(--muted);font-size:12px}
+  input[type=text],input[type=password],textarea,select{
+    width:100%;border:1px solid #D6DEEA;border-radius:10px;padding:10px;font-size:14px;
+    font-family:inherit;background:#fff;color:var(--ink)}
+  label.fld{display:block;font-size:11.5px;color:var(--muted);margin:10px 0 4px}
+  .msg{background:#fff;border:1px solid var(--line);border-radius:14px;padding:10px 12px;margin-bottom:8px;font-size:13.5px;white-space:pre-wrap}
+  .msg.me{background:#E3EAF5;margin-left:18%}
+  .msg.ai{margin-right:8%}
+  .toast{position:fixed;left:50%;transform:translateX(-50%);bottom:80px;background:#12305B;color:#fff;
+    padding:10px 16px;border-radius:999px;font-size:12.5px;z-index:99;opacity:0;transition:opacity .2s;pointer-events:none}
+  .toast.on{opacity:1}
+  .spin{width:26px;height:26px;border:3px solid #D6DEEA;border-top-color:var(--gold);border-radius:50%;
+    animation:sp 1s linear infinite;margin:40px auto}
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .center{text-align:center;color:var(--muted);font-size:13px;padding:30px 10px}
+  a{color:var(--blue)}
+  .pill{display:inline-block;background:#EAF0F8;color:var(--navy);border-radius:999px;padding:2px 9px;font-size:11px;margin:0 4px 4px 0}
+</style>
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <button class="iconbtn" id="backBtn" style="display:none" aria-label="पीछे">←</button>
+    <h1 id="title">समसामयिकी 2026<span class="sub" id="subtitle" style="display:block"></span></h1>
+    <button class="iconbtn" id="gearBtn" aria-label="सेटिंग">⚙︎</button>
+  </header>
+  <main id="view"><div class="spin"></div><div class="center">पुस्तक लोड हो रही है…</div></main>
+  <nav class="bottom" id="nav">
+    <button data-view="home"><span class="ic">🏠</span>होम</button>
+    <button data-view="chapters"><span class="ic">📚</span>अध्याय</button>
+    <button data-view="search"><span class="ic">🔍</span>खोज</button>
+    <button data-view="ai"><span class="ic">🤖</span>AI</button>
+    <button data-view="workspace"><span class="ic">🗂️</span>वर्कस्पेस</button>
+  </nav>
+</div>
+<div class="toast" id="toast"></div>
+<script src="app.js"></script>
+</body>
+</html>

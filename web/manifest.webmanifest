@@ -1,0 +1,19 @@
+{
+  "name": "समसामयिकी 2026",
+  "short_name": "समसामयिकी",
+  "description": "2026 की वार्षिक समसामयिकी पुस्तक — 27 अध्याय, 366 MCQ, AI सहायक, न्यूज़ और वर्कस्पेस। ऑफ़लाइन भी चलता है।",
+  "lang": "hi",
+  "dir": "ltr",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#F4F6FA",
+  "theme_color": "#12305B",
+  "categories": ["education", "books"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
