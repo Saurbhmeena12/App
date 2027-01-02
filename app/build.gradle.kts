@@ -37,12 +37,16 @@ android {
   }
 
   buildTypes {
-    // The one and only published build: **no R8 minification**.
-    // Minified builds strip the reflection/metadata the Compose + Kotlin runtime
-    // needs on some devices, which is the main reason an APK "opens and closes".
+    // The one and only published build. R8 + resource shrinking are ON: the
+    // app is 11.6 MB unminified (mostly 10k material-icons classes + full Compose
+    // dex), and a big unminified APK takes many seconds to verify on a low-end
+    // phone -> "समसामयिकी 2026 isn't responding" (ANR) on cold start. Minified the
+    // same app is ~2 MB and starts fast. All book parsing is hand-written org.json
+    // (no Moshi / no kotlin.reflect), so there is no reflection surface for R8 to
+    // break; com.example.** and kotlin.Metadata are kept explicitly below.
     release {
-      isMinifyEnabled = false
-      isShrinkResources = false
+      isMinifyEnabled = true
+      isShrinkResources = true
       isCrunchPngs = false
       signingConfig = signingConfigs.getByName("debugConfig")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -73,16 +77,11 @@ dependencies {
   implementation(libs.androidx.core.ktx)
   implementation(libs.androidx.compose.ui)
   implementation(libs.androidx.compose.ui.graphics)
-  implementation(libs.androidx.compose.ui.tooling.preview)
   implementation(libs.androidx.compose.material.icons.core)
   implementation(libs.androidx.compose.material.icons.extended)
   implementation(libs.androidx.compose.material3)
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.runtime.ktx)
-  implementation(libs.androidx.lifecycle.viewmodel.compose)
-  implementation(libs.androidx.navigation.compose)
   implementation(libs.kotlinx.coroutines.android)
-  implementation(libs.kotlinx.coroutines.core)
   implementation(libs.okhttp)
-  debugImplementation(libs.androidx.compose.ui.tooling)
 }

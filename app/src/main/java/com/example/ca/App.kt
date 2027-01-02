@@ -148,10 +148,13 @@ fun SamasyikiApp() {
     var route by remember { mutableStateOf<Route>(Route.Home) }
 
     LaunchedEffect(Unit) {
-        Workspace.init(ctx)
-        // Load the bundled book off the main thread, then show the UI immediately.
-        // The remote auto-update runs *after* the first frame and never blocks launch.
-        withContext(Dispatchers.IO) { if (BookStore.book.chapters.isEmpty()) BookStore.load(ctx) }
+        // Everything that touches disk (SharedPreferences, the 490 KB book asset)
+        // happens off the main thread; the main thread only flips `ready`, so the
+        // first frame lands well inside the 5 s input-dispatch window.
+        withContext(Dispatchers.IO) {
+            Workspace.init(ctx)
+            if (BookStore.book.chapters.isEmpty()) BookStore.load(ctx)
+        }
         ready = true
         if (Workspace.autoUpdate && System.currentTimeMillis() - Workspace.lastUpdateCheck > 6 * 3600_000L) {
             launch(Dispatchers.IO) {

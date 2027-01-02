@@ -1,19 +1,44 @@
-# SSC Prep Mastery · समसामयिकी 2026 (Android)
+# SSC Prep Mastery · समसामयिकी 2026 (Android + Web)
 
-**समसामयिकी 2026** is a single, offline-first Android app that carries the complete
+**समसामयिकी 2026** is a single, offline-first app that carries the complete
 2026 current-affairs annual book (1 Jan – 31 Dec 2026, Hindi) for SSC / RRB NTPC / RPSC /
 UPSC / Banking / Police / Defence aspirants — 27 chapters, 122 sections, 366 MCQs,
 22 infographics — plus an AI tutor, live news, automatic data updates and a personal
 study workspace.
 
+It ships in two forms from the same data bundle (`app/src/main/assets/current_affairs_2026.json`):
+
+| Form | Where | Notes |
+| --- | --- | --- |
+| 🌐 **Web app (PWA)** | **https://saurbhmeen12.github.io/App/** | Works in any phone browser, installable to the home screen, offline via service worker — no APK, no Play Protect, no install prompt |
+| 📱 **Android APK** | https://github.com/Saurbhmeena12/App/releases/latest/download/Samasyiki-2026.apk | 1.4 MB R8-minified build, Android 7.0+ (minSdk 24) |
+
 ---
 
-## 📲 Download the APK (direct link)
+## 🌐 Web app — open it right now
+
+**https://saurbhmeen12.github.io/App/**
+
+* Reads the same 27-chapter book, same 366 MCQs, same infographics.
+* On a phone: **Chrome ⋯ → "Add to Home screen"** — it then behaves like a normal app
+  (own icon, full screen) and keeps working **offline** (service worker caches the book).
+* Same features as the Android app: reader, chapter list, instant search, MCQ practice,
+  AI tutor (bring your own key), Google News headlines, notes / bookmarks / planner / stats
+  in local storage.
+
+### Install on your phone
+1. Open the link above in Chrome.
+2. Menu **⋯** → *Add to Home screen* (or *Install app*).
+3. Open **समसामयिकी 2026** from the home screen.
+
+---
+
+## 📱 Android APK (direct link)
 
 **https://github.com/Saurbhmeena12/App/releases/latest/download/Samasyiki-2026.apk**
 
-One APK, signed, Android 7.0+ (minSdk 24), works offline for everything except the
-AI chat / news / auto-update (those need internet).
+One APK, signed, Android 7.0+ (minSdk 24), 1.4 MB (R8-minified + resource-shrunk).
+Works offline for everything except the AI chat / news / auto-update (those need internet).
 
 ### Install on your phone
 1. Tap the link above with your phone browser → the file `Samasyiki-2026.apk` downloads.
@@ -28,7 +53,7 @@ AI chat / news / auto-update (those need internet).
 | "App not installed" | Android version below 7.0, or not enough storage. Check *Settings → Apps → Storage*. |
 | "Unsafe app blocked" / "Blocked by Play Protect" | Tap **Install anyway** (or *Play Store → Profile → Play Protect → Scan → Settings → turn off* while installing). |
 | Downloads then nothing happens | The file was renamed/truncated by a messenger (WhatsApp/Telegram). Download it with **Chrome** directly from the link, then open from *Files → Downloads*. |
-| Icon shows but app closes instantly | Reinstall the newest APK above — older builds were R8-minified; this one is not. |
+| Icon shows but app closes / "isn't responding" | Use the **web app** link above — same book, no install needed. |
 
 ---
 
@@ -52,6 +77,12 @@ Home · Chapters · Search · AI · Workspace · Settings · News · Reader · Q
 ## 🗂 Repository layout
 
 ```
+web/                                    the PWA (same book, runs in any phone browser)
+  index.html                            app shell + mobile-first styles
+  app.js                                all views: home, chapters, reader, search, quiz, AI, workspace, news, settings
+  book.json                             the bundled book (generated from content/, same as the Android asset)
+  manifest.webmanifest + sw.js          installable + offline caching
+  icons/                                192/512 px launcher icons
 app/                                    the Android app — the only built module
   build.gradle.kts                      android config, signing, dependencies
   proguard-rules.pro                    keep rules (build is NOT minified, see below)
@@ -71,6 +102,7 @@ tools/
   fonts/                                DejaVu + Noto (Latin / Devanagari) fonts
 research/notes_2026.md                  verified 2026 facts + sources
 .github/workflows/android.yml           builds the APK, publishes the release
+.github/workflows/pages.yml             publishes web/ to GitHub Pages
 gradle/libs.versions.toml               single source of truth for library versions
 debug.keystore.base64                   signing key blob (decoded on demand)
 legacy/learning-app/                    archived unrelated prototype — NOT built, NOT shipped
