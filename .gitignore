@@ -1,7 +1,7 @@
+# --- IDE / OS
 *.iml
 .gradle
 .kotlin
-/local.properties
 /.idea/caches
 /.idea/libraries
 /.idea/modules.xml
@@ -9,15 +9,24 @@
 /.idea/navEditor.xml
 /.idea/assetWizardSettings.xml
 .DS_Store
-/build
-/captures
+captures/
 .externalNativeBuild
 .cxx
+
+# --- secrets (never commit)
 local.properties
 .env
 debug.keystore
+my-upload-key.jks
 
-# --- current-affairs book build artefacts (generated)
+# --- Android build output
+build/
+/app/build
+/app/src/main/assets/current_affairs_2026.json.tmp
+*.apk
+!tools/**/*.apk
+
+# --- book build artefacts (generated, 50+ MB)
 .venv/
 __pycache__/
 *.pyc
