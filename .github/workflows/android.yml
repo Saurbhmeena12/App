@@ -34,6 +34,12 @@ jobs:
 
       # Single, non-minified release APK: no R8/reflection stripping, so it launches
       # reliably on every Android 7.0+ device.
+      - name: Build the single-file web app
+        run: |
+          python3 tools/build_app_data.py
+          cp app/src/main/assets/current_affairs_2026.json web/book.json
+          python3 tools/build_web_standalone.py
+
       - name: Build release APK
         shell: bash
         run: |
@@ -78,13 +84,16 @@ jobs:
           SRC="app/build/outputs/apk/release/app-release.apk"
           test -f "$SRC"
           cp "$SRC" Samasyiki-2026.apk
+          # the same app as ONE html file: copy it to the phone and open it, no server, no install
+          test -f web/standalone.html && cp web/standalone.html Samasyiki-2026.html
           TAG="apk-$(date +%Y%m%d-%H%M%S)"
-          gh release create "$TAG" Samasyiki-2026.apk \
+          gh release create "$TAG" Samasyiki-2026.apk Samasyiki-2026.html \
             --repo "${{ github.repository }}" \
             --title "समसामयिकी 2026 — Android APK" \
             --notes "One APK, install on Android 7.0+ (minSdk 24).
 
-          **Download:** Samasyiki-2026.apk
+          **Download (Android):** Samasyiki-2026.apk
+          **Download (no install, any phone):** Samasyiki-2026.html — copy it to the phone and open it in Chrome; the whole app is inside that one file and works offline.
 
           Built from ${{ github.sha }} (no R8 minification — launches on every device).
 
