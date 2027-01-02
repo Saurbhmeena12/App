@@ -2,8 +2,6 @@ package com.example.ca
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.squareup.moshi.Moshi
-import com.squareup.moshi.kotlin.reflect.KotlinJsonAdapterFactory
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.MediaType.Companion.toMediaType
@@ -68,39 +66,66 @@ data class Bookmark(val chapter: String = "", val section: String = "", val labe
 data class PlanItem(val id: String = "", val text: String = "", val done: Boolean = false, val at: Long = 0L)
 data class NewsItem(val title: String, val link: String, val date: String, val source: String)
 
+// ----------------------------------------------------------------- json helpers
+
+private fun JSONObject.str(key: String): String = if (has(key) && !isNull(key)) optString(key) else ""
+private fun JSONObject.strList(key: String): List<String> {
+    val a = optJSONArray(key) ?: return emptyList()
+    return (0 until a.length()).map { a.optString(it) }
+}
+private fun JSONObject.numList(key: String): List<Double> {
+    val a = optJSONArray(key) ?: return emptyList()
+    return (0 until a.length()).mapNotNull { i ->
+        val v = a.optDouble(i, Double.NaN)
+        if (v.isNaN()) null else v
+    }
+}
+private fun JSONObject.rowList(key: String): List<List<String>> {
+    val a = optJSONArray(key) ?: return emptyList()
+    return (0 until a.length()).map { i ->
+        val r = a.optJSONArray(i) ?: return@map emptyList<String>()
+        (0 until r.length()).map { j -> r.optString(j) }
+    }
+}
+
 // ----------------------------------------------------------------- store
 
 object BookStore {
     const val ASSET = "current_affairs_2026.json"
+    const val CACHE = "ca_update.json"
     const val DEFAULT_UPDATE_URL =
         "https://raw.githubusercontent.com/Saurbhmeena12/App/main/app/src/main/assets/current_affairs_2026.json"
-
-    val moshi: Moshi = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
 
     var book: Book = Book()
         private set
     var source: String = "assets"
         private set
-
-    const val CACHE = "ca_update.json"
+    var lastError: String = ""
+        private set
 
     /** Bundled book, upgraded by a previously downloaded newer bundle if present. */
     fun load(context: Context) {
-        val assetJson = context.assets.open(ASSET).bufferedReader().use { it.readText() }
-        var best = parse(assetJson)
-        source = "assets"
-        val f = java.io.File(context.filesDir, CACHE)
-        if (f.exists()) {
-            try {
-                val cached = parse(f.readText())
-                if (cached.chapters.isNotEmpty() && cached.generatedAt > best.generatedAt) {
-                    best = cached
-                    source = "डाउनलोड"
+        try {
+            val assetJson = context.assets.open(ASSET).bufferedReader().use { it.readText() }
+            var best = parse(assetJson)
+            source = "assets"
+            val f = java.io.File(context.filesDir, CACHE)
+            if (f.exists()) {
+                try {
+                    val cached = parse(f.readText())
+                    if (cached.chapters.isNotEmpty() && cached.generatedAt > best.generatedAt) {
+                        best = cached
+                        source = "डाउनलोड"
+                    }
+                } catch (_: Exception) {
                 }
-            } catch (_: Exception) {
             }
+            book = best
+            lastError = ""
+        } catch (e: Exception) {
+            lastError = e.message ?: e.javaClass.simpleName
+            book = Book()
         }
-        book = best
     }
 
     /** Store a freshly downloaded bundle; returns true when it is newer than what we have. */
@@ -117,8 +142,74 @@ object BookStore {
         return true
     }
 
-    fun parse(json: String): Book =
-        moshi.adapter(Book::class.java).fromJson(json) ?: Book()
+    /** Hand-written parser (org.json) — no reflection, so R8/minified builds stay safe. */
+    fun parse(json: String): Book {
+        val root = JSONObject(json)
+        val chArr = root.optJSONArray("chapters") ?: JSONArray()
+        val chapters = ArrayList<Chapter>(chArr.length())
+        for (i in 0 until chArr.length()) {
+            val co = chArr.optJSONObject(i) ?: continue
+            val secArr = co.optJSONArray("sections") ?: JSONArray()
+            val sections = ArrayList<Section>(secArr.length())
+            for (j in 0 until secArr.length()) {
+                val so = secArr.optJSONObject(j) ?: continue
+                val bArr = so.optJSONArray("blocks") ?: JSONArray()
+                val blocks = ArrayList<BookBlock>(bArr.length())
+                for (k in 0 until bArr.length()) {
+                    val bo = bArr.optJSONObject(k) ?: continue
+                    val bodyArr = bo.optJSONArray("body") ?: JSONArray()
+                    val body = (0 until bodyArr.length()).map { idx ->
+                        val io = bodyArr.optJSONObject(idx)
+                        BodyItem(io?.str("type") ?: "p", io?.str("text") ?: "")
+                    }
+                    blocks.add(
+                        BookBlock(
+                            type = bo.str("type"),
+                            text = bo.str("text"),
+                            kind = bo.str("kind"),
+                            title = bo.str("title"),
+                            body = body,
+                            hdr = bo.strList("hdr"),
+                            rows = bo.rowList("rows"),
+                            widths = bo.numList("widths"),
+                            q = bo.str("q"),
+                            opts = bo.strList("opts"),
+                            ans = bo.str("ans"),
+                            exp = bo.str("exp"),
+                            date = bo.str("date"),
+                            k = bo.str("k"),
+                            v = bo.str("v"),
+                            head1 = bo.str("head1"),
+                            head2 = bo.str("head2")
+                        )
+                    )
+                }
+                sections.add(Section(so.str("title"), blocks))
+            }
+            chapters.add(
+                Chapter(
+                    num = co.str("num"),
+                    title = co.str("title"),
+                    sub = co.str("sub"),
+                    intro = co.str("intro"),
+                    sections = sections
+                )
+            )
+        }
+        val st = root.optJSONObject("stats")
+        return Book(
+            version = root.str("version"),
+            generatedAt = root.str("generatedAt"),
+            title = root.str("title"),
+            subtitle = root.str("subtitle"),
+            chapters = chapters,
+            stats = BookStats(
+                chapters = st?.optInt("chapters", chapters.size) ?: chapters.size,
+                mcq = st?.optInt("mcq", 0) ?: 0,
+                sections = st?.optInt("sections", 0) ?: 0
+            )
+        )
+    }
 
     /** Flat text index for search / retrieval. */
     fun index(): List<Triple<String, String, String>> {
@@ -172,59 +263,86 @@ object BookStore {
 
 // ----------------------------------------------------------------- workspace
 
+/** SharedPreferences store. Everything is written as plain strings — no reflection. */
 object Workspace {
     private const val FILE = "ca_workspace"
     private lateinit var prefs: SharedPreferences
-    private val adapter = Moshi.Builder().add(KotlinJsonAdapterFactory()).build()
 
     fun init(context: Context) {
         prefs = context.getSharedPreferences(FILE, Context.MODE_PRIVATE)
     }
 
-    private fun <T> get(key: String, type: Class<T>, fallback: T): T =
-        try {
-            val raw = prefs.getString(key, null) ?: return fallback
-            adapter.adapter(type).fromJson(raw) ?: fallback
-        } catch (e: Exception) {
-            fallback
-        }
-
-    private fun <T> put(key: String, type: Class<T>, value: T) {
-        prefs.edit().putString(key, adapter.adapter(type).toJson(value)).apply()
-    }
+    private fun str(key: String, def: String = ""): String = prefs.getString(key, def) ?: def
+    private fun putStr(key: String, v: String) = prefs.edit().putString(key, v).apply()
 
     // --- settings
     var apiKey: String
-        get() = prefs.getString("apiKey", "") ?: ""
-        set(v) = prefs.edit().putString("apiKey", v.trim()).apply()
+        get() = str("apiKey")
+        set(v) = putStr("apiKey", v.trim())
     var baseUrl: String
-        get() = prefs.getString("baseUrl", "https://generativelanguage.googleapis.com/v1beta/openai") ?: ""
-        set(v) = prefs.edit().putString("baseUrl", v.trim()).apply()
+        get() = str("baseUrl", "https://generativelanguage.googleapis.com/v1beta/openai")
+        set(v) = putStr("baseUrl", v.trim())
     var model: String
-        get() = prefs.getString("model", "gemini-2.0-flash") ?: ""
-        set(v) = prefs.edit().putString("model", v.trim()).apply()
+        get() = str("model", "gemini-2.0-flash")
+        set(v) = putStr("model", v.trim())
     var autoUpdate: Boolean
         get() = prefs.getBoolean("autoUpdate", true)
         set(v) = prefs.edit().putBoolean("autoUpdate", v).apply()
     var updateUrl: String
-        get() = prefs.getString("updateUrl", BookStore.DEFAULT_UPDATE_URL) ?: BookStore.DEFAULT_UPDATE_URL
-        set(v) = prefs.edit().putString("updateUrl", v.trim()).apply()
+        get() = str("updateUrl", BookStore.DEFAULT_UPDATE_URL)
+        set(v) = putStr("updateUrl", v.trim())
     var newsQuery: String
-        get() = prefs.getString("newsQuery", "current affairs India 2026") ?: ""
-        set(v) = prefs.edit().putString("newsQuery", v.trim()).apply()
+        get() = str("newsQuery", "current affairs India 2026")
+        set(v) = putStr("newsQuery", v.trim())
     var lastUpdateCheck: Long
         get() = prefs.getLong("lastUpdateCheck", 0L)
         set(v) = prefs.edit().putLong("lastUpdateCheck", v).apply()
 
-    // --- notes / bookmarks / planner
-    fun notes(): List<Note> = get("notes", Array<Note>::class.java, arrayOf()).toList()
-    fun saveNotes(list: List<Note>) = put("notes", Array<Note>::class.java, list.toTypedArray())
+    // --- notes
+    fun notes(): List<Note> = readList("notes") { o ->
+        Note(o.optString("id"), o.optString("chapter"), o.optString("text"), o.optLong("at"))
+    }
 
-    fun bookmarks(): List<Bookmark> = get("bookmarks", Array<Bookmark>::class.java, arrayOf()).toList()
-    fun saveBookmarks(list: List<Bookmark>) = put("bookmarks", Array<Bookmark>::class.java, list.toTypedArray())
+    fun saveNotes(list: List<Note>) = writeList("notes", list.size) { i ->
+        JSONObject().put("id", list[i].id).put("chapter", list[i].chapter)
+            .put("text", list[i].text).put("at", list[i].at)
+    }
 
-    fun plan(): List<PlanItem> = get("plan", Array<PlanItem>::class.java, arrayOf()).toList()
-    fun savePlan(list: List<PlanItem>) = put("plan", Array<PlanItem>::class.java, list.toTypedArray())
+    // --- bookmarks
+    fun bookmarks(): List<Bookmark> = readList("bookmarks") { o ->
+        Bookmark(o.optString("chapter"), o.optString("section"), o.optString("label"), o.optLong("at"))
+    }
+
+    fun saveBookmarks(list: List<Bookmark>) = writeList("bookmarks", list.size) { i ->
+        JSONObject().put("chapter", list[i].chapter).put("section", list[i].section)
+            .put("label", list[i].label).put("at", list[i].at)
+    }
+
+    // --- planner
+    fun plan(): List<PlanItem> = readList("plan") { o ->
+        PlanItem(o.optString("id"), o.optString("text"), o.optBoolean("done"), o.optLong("at"))
+    }
+
+    fun savePlan(list: List<PlanItem>) = writeList("plan", list.size) { i ->
+        JSONObject().put("id", list[i].id).put("text", list[i].text)
+            .put("done", list[i].done).put("at", list[i].at)
+    }
+
+    private inline fun <T> readList(key: String, map: (JSONObject) -> T): List<T> {
+        val raw = prefs.getString(key, null) ?: return emptyList()
+        return try {
+            val a = JSONArray(raw)
+            (0 until a.length()).mapNotNull { i -> a.optJSONObject(i)?.let(map) }
+        } catch (_: Exception) {
+            emptyList()
+        }
+    }
+
+    private inline fun writeList(key: String, size: Int, fill: (Int) -> JSONObject) {
+        val a = JSONArray()
+        for (i in 0 until size) a.put(fill(i))
+        putStr(key, a.toString())
+    }
 
     // --- progress / stats
     var mcqAttempted: Int
@@ -237,8 +355,8 @@ object Workspace {
         get() = prefs.getInt("streak", 0)
         set(v) = prefs.edit().putInt("streak", v).apply()
     var lastStudyDay: String
-        get() = prefs.getString("lastStudyDay", "") ?: ""
-        set(v) = prefs.edit().putString("lastStudyDay", v).apply()
+        get() = str("lastStudyDay")
+        set(v) = putStr("lastStudyDay", v)
 
     fun markStudy() {
         val today = SimpleDateFormat("yyyyMMdd", Locale.US).format(Date())
@@ -279,8 +397,7 @@ object Net {
     }
 
     suspend fun news(query: String): List<NewsItem> = withContext(Dispatchers.IO) {
-        val xml = getText(googleNewsRss(query))
-        parseRss(xml)
+        parseRss(getText(googleNewsRss(query)))
     }
 
     fun parseRss(xml: String): List<NewsItem> {

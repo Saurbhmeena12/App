@@ -79,7 +79,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 // ------------------------------------------------------------------ theme
 
@@ -143,16 +145,21 @@ sealed class Route {
 fun SamasyikiApp() {
     val ctx = LocalContext.current
     var ready by remember { mutableStateOf(false) }
+    var route by remember { mutableStateOf<Route>(Route.Home) }
 
     LaunchedEffect(Unit) {
         Workspace.init(ctx)
-        if (BookStore.book.chapters.isEmpty()) BookStore.load(ctx)
-        if (Workspace.autoUpdate && System.currentTimeMillis() - Workspace.lastUpdateCheck > 6 * 3600_000L) {
-            runCatching { Net.getText(Workspace.updateUrl) }
-                .onSuccess { BookStore.applyRemote(ctx, it) }
-            Workspace.lastUpdateCheck = System.currentTimeMillis()
-        }
+        // Load the bundled book off the main thread, then show the UI immediately.
+        // The remote auto-update runs *after* the first frame and never blocks launch.
+        withContext(Dispatchers.IO) { if (BookStore.book.chapters.isEmpty()) BookStore.load(ctx) }
         ready = true
+        if (Workspace.autoUpdate && System.currentTimeMillis() - Workspace.lastUpdateCheck > 6 * 3600_000L) {
+            launch(Dispatchers.IO) {
+                runCatching { Net.getText(Workspace.updateUrl) }
+                    .onSuccess { json -> runCatching { BookStore.applyRemote(ctx, json) } }
+                Workspace.lastUpdateCheck = System.currentTimeMillis()
+            }
+        }
     }
 
     MaterialTheme(colorScheme = caColors) {
@@ -164,8 +171,25 @@ fun SamasyikiApp() {
                     Text("समसामयिकी 2026 लोड हो रहा है…", color = Color.White, fontSize = 14.sp)
                 }
             }
+        } else if (BookStore.book.chapters.isEmpty()) {
+            Surface(Modifier.fillMaxSize(), color = Navy) {
+                Column(Modifier.fillMaxSize().padding(24.dp), verticalArrangement = Arrangement.Center) {
+                    Text("डेटा लोड नहीं हो सका", fontSize = 18.sp, fontWeight = FontWeight.Bold, color = Color.White)
+                    Spacer(Modifier.height(8.dp))
+                    Text("कारण: ${BookStore.lastError.ifBlank { "पुस्तक फ़ाइल खाली है" }}",
+                        fontSize = 12.sp, color = Color(0xFFC9D6EA))
+                    Spacer(Modifier.height(16.dp))
+                    Button(onClick = {
+                        BookStore.load(ctx)
+                        route = Route.Home
+                        ready = true
+                    }) { Text("फिर कोशिश करें") }
+                    Spacer(Modifier.height(8.dp))
+                    Text("यदि समस्या बनी रहे तो Settings → सारा डेटा साफ़ करें, या ऐप को पुनः इंस्टॉल करें।",
+                        fontSize = 11.sp, color = Color(0xFF9FB2CC))
+                }
+            }
         } else {
-            var route by remember { mutableStateOf<Route>(Route.Home) }
             val tabs = listOf(Route.Home, Route.Chapters, Route.Search, Route.Ai, Route.Workspace)
             Scaffold(
                 containerColor = Paper,

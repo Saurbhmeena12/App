@@ -32,14 +32,14 @@ jobs:
           python3 -m pip install --quiet reportlab uharfbuzz fonttools brotli pillow 2>/dev/null || true
           python3 tools/build_app_data.py
 
-      - name: Build debug APK
+      # Single, non-minified release APK: no R8/reflection stripping, so it launches
+      # reliably on every Android 7.0+ device.
+      - name: Build release APK
         shell: bash
         run: |
           set -o pipefail
-          gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
+          gradle assembleRelease --no-daemon --stacktrace 2>&1 | tee build.log
 
-      # Surface compiler / gradle errors as check annotations so they are readable
-      # through the checks API even when raw logs are unavailable.
       - name: Publish build errors as annotations
         if: failure()
         shell: bash
@@ -65,7 +65,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: samasyiki-2026-apk
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/release/*.apk
           if-no-files-found: error
 
       - name: Publish APK to GitHub Releases
@@ -75,9 +75,26 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -e
+          SRC="app/build/outputs/apk/release/app-release.apk"
+          test -f "$SRC"
+          cp "$SRC" Samasyiki-2026.apk
           TAG="apk-$(date +%Y%m%d-%H%M%S)"
-          gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
+          gh release create "$TAG" Samasyiki-2026.apk \
             --repo "${{ github.repository }}" \
-            --title "समसामयिकी 2026 Android (debug APK)" \
-            --notes "Debug APK built from ${{ github.sha }}. Install on Android 7.0+ (minSdk 24)." || true
+            --title "समसामयिकी 2026 — Android APK" \
+            --notes "One APK, install on Android 7.0+ (minSdk 24).
+
+          **Download:** Samasyiki-2026.apk
+
+          Built from ${{ github.sha }} (no R8 minification — launches on every device).
+
+          Install: allow 'Install unknown apps' for your browser, then tap the APK.
+          If Play Protect warns, choose 'Install anyway' (the app is self-signed, not from Play Store)."
+          # Keep the release list tidy: drop older apk-* releases, keep only the newest.
+          for old in $(gh api "repos/${{ github.repository }}/releases?per_page=30" \
+              --jq '.[].tag_name' | grep -E '^apk-[0-9]{8}' || true); do
+            if [ "$old" != "$TAG" ]; then
+              gh release delete "$old" --repo "${{ github.repository }}" --yes --cleanup-tag || true
+            fi
+          done
           echo "Release tag: $TAG"
