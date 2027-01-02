@@ -6,6 +6,10 @@ on:
   pull_request:
   workflow_dispatch:
 
+permissions:
+  contents: write
+  checks: write
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -34,6 +38,18 @@ jobs:
           set -o pipefail
           gradle assembleDebug --no-daemon --stacktrace 2>&1 | tee build.log
 
+      # Surface compiler / gradle errors as check annotations so they are readable
+      # through the checks API even when raw logs are unavailable.
+      - name: Publish build errors as annotations
+        if: failure()
+        shell: bash
+        run: |
+          if [ -f build.log ]; then
+            grep -nE "^e: |error: |FAILURE:|What went wrong|Caused by" build.log | head -40 | while IFS= read -r line; do
+              echo "::error::$line"
+            done
+          fi
+
       - name: Upload build log
         if: always()
         uses: actions/upload-artifact@v4
@@ -44,9 +60,24 @@ jobs:
             app/build/reports/**
           if-no-files-found: ignore
 
-      - name: Upload APK
+      - name: Upload APK artifact
+        if: success()
         uses: actions/upload-artifact@v4
         with:
           name: samasyiki-2026-apk
           path: app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
+
+      - name: Publish APK to GitHub Releases
+        if: success() && github.event_name == 'push'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -e
+          TAG="apk-$(date +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" app/build/outputs/apk/debug/app-debug.apk \
+            --repo "${{ github.repository }}" \
+            --title "समसामयिकी 2026 Android (debug APK)" \
+            --notes "Debug APK built from ${{ github.sha }}. Install on Android 7.0+ (minSdk 24)." || true
+          echo "Release tag: $TAG"
